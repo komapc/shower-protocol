@@ -63,7 +63,10 @@ brings 27 % down to 0 %.
   events don't converge within 45 s, against 40 % for `simple` and 0 % for `prop`.
 - It assumes cold taps don't change the hot pressure. In this model they don't; in real plumbing they might.
 
-All of these rows: `node tools/sweep.js follow`.
+- Its settle times come in rounds of about L + 1 s, one per correction, so the median can jump by a whole round
+  between similar configurations. The 90th percentile is 21 s at P = 0.5 s for N = 2 / 4 / 6, and 30 s at L = 8 s.
+
+`node tools/sweep.js follow` runs all of these, with p90.
 
 ## Where the agents know more than they could
 
@@ -73,9 +76,12 @@ use the true head count; everyone shares one identical perception of pressure; "
 person's sync comes from the simulator's roll-call state; the Newton step takes its slope from the true
 state of all taps. The honest parts: counting blinks from felt pressure (on arrival and on departure),
 double-sync detection by dip area and the lot drawing, the jam signal, collision detection by
-temperature, and detecting an arrival mid-roll-call. `follow` shares the
-single common perception of pressure (`followSense` adds a separate error per person) and assumes people know their
-water delay and both supply temperatures. Details in
+temperature, and detecting an arrival mid-roll-call. 
+`follow` has assumptions of its own. A newcomer's first setting uses the *absolute* felt pressure times a personal
+constant that is off by up to ±6 %, like a card by the tap indexed by pressure; only later moves use the ratio alone. People share one perception of pressure (`followSense` adds a separate error for each) and know
+both delays and both supply temperatures. `propK` = 0.01 was tuned on this same model.
+
+Details in
 [README.ru.md](README.ru.md#допущения-модели-где-агенты-знают-больше-чем-могли-бы).
 
 ## Files
