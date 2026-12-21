@@ -24,6 +24,8 @@ Russian: [README.ru.md](README.ru.md). The interactive page is in English and Ru
 | `naive` | Everyone tweaks the hot tap every second. Never converges with two or more people. |
 | `patient` | Hot tap on a shared mark, small cold-tap moves, wait out the water delay between them. ~35 s. |
 | `simple` | Hot tap on the mark. About once a second (±30 % random jitter) move the cold tap by a small fraction of the error, at most 3 % of its range; ignore errors under 0.3 °C. No signals, no N. |
+| `prop` | `simple` with one change: the step is a share of the tap's *current* opening (1 % of it per °C of error per second), not a constant. |
+| `follow` | Hot tap on the mark. When the pressure changes by some factor, change the cold tap by the same factor. Then wait for the water, fix 60 % of the remaining error, repeat. No signals, no N. |
 | `sheet` | Five rules on the wall plus a clock: when the pressure jumps, blink at *stall number × S* seconds, count the blinks, set the cold tap from a table for that N, then nudge. |
 | `relay` | Pressure signals (a *blink* = close the hot tap for T), a relay roll call (No. k blinks as soon as it hears No. k−1), a jump to a personal table setting for the new N, then Newton corrections. Handles merged syncs, draws lots for duplicate numbers, jam signal as a fallback. Close to Ethernet's CSMA/CD and the "beeping model". |
 
@@ -33,18 +35,38 @@ Russian: [README.ru.md](README.ru.md). The interactive page is in English and Ru
 Median time to converge / share of events that didn't converge before the next one.
 P is how long a pressure change takes to reach you.
 
-| | simple | sheet | relay |
-|---|---|---|---|
-| P = 0.5 s, N = 2 / 4 / 6 | 33 / 32 / 32 s; 0 / 0 / **27 %** | 23 / 29 / 29 s; 0 % | 10 / 15 / 19 s; 0 % |
-| P = 2 s, N = 2 / 4 / 6 | same (doesn't use pressure) | 34 / 36 / 36 s; **26 / 48 / 65 %** | 13 / 21 / 24 s; 0 % |
-| P = 2 s, events every 90 s | 33 / 32 / 34 s; 0 % | 36 / 36 / 43 s; 0 % | 13 / 20 / 24 s; 0 % |
-| water delay L = 3 / 8 / 12 s (N = 4) | 33 / 40 / — s; 0 / **76 / 100 %** | 0 / 4 / 46 % | 13 / 21 / 29 s; 0 % |
-| six people, two / three arrive at once | 18 / 22 % | 0 % | 0 / 1 % |
-| discomfort, six people, P = 0.5 s (°C·s each) | 234 | 241 | 185 |
+| | simple | prop | follow | sheet | relay |
+|---|---|---|---|---|---|
+| P = 0.5 s, N = 2 / 4 / 6 | 33 / 32 / 32 s; 0 / 0 / **27 %** | 22 / 22 / 23 s; 0 % | 14 / 14 / 20 s; 0 % | 23 / 29 / 29 s; 0 % | 10 / 15 / 19 s; 0 % |
+| P = 2 s, N = 2 / 4 / 6 | same (doesn't use pressure) | same | 16 / 16 / 16 s; 0 % | 34 / 36 / 36 s; **26 / 48 / 65 %** | 13 / 21 / 24 s; 0 % |
+| P = 2 s, events every 90 s | 33 / 32 / 34 s; 0 % | 22 / 22 / 23 s; 0 % | 16 / 16 / 16 s; 0 % | 36 / 36 / 43 s; 0 % | 13 / 20 / 24 s; 0 % |
+| water delay L = 3 / 8 / 12 s (N = 4) | 33 / 40 / — s; 0 / **76 / 100 %** | 24 / 39 / — s; 0 / **81 / 100 %** | 10 / 20 / 28 s; 0 / 0 / 1 % | 0 / 4 / 46 % | 13 / 21 / 29 s; 0 % |
+| six people, two / three arrive at once | 18 / 22 % | 0 % | 0 % | 0 % | 0 / 1 % |
+| discomfort, six people, P = 0.5 s (°C·s each) | 234 | 201 | **115** | 241 | 185 |
 
-The relay wins on raw numbers, but read the caveat below: several of its parts read the simulator's
-true state instead of what a person could feel. The simple rule needs no agreement at all and breaks
-only with many people or long pipes; the wall sheet is the middle ground a human could follow.
+The relay is the fastest with fast pressure and two people, but read the caveat below: several of its parts read the
+simulator's true state instead of what a person could feel. `follow` is about as fast with six people, faster when
+pressure is slow, and has the least discomfort, without any signals. `prop` is the simplest rule that handles six
+people; like `simple`, it breaks on long pipes. Only `sheet` and `relay` tell people N.
+
+**Why `simple` fails with six people.** Not because everybody moves at once: with the coupling through the cold line
+removed (`Rc = 0`) it fails even more often, 44 %. With six people the hot pressure is low, so the cold tap is open
+about half as far as with two, and the same constant step is too coarse. Scaling the step with the opening (`prop`)
+brings 27 % down to 0 %.
+
+**Where `follow` breaks.**
+
+- It has to sense *by what factor* the pressure changed. With a 20 % error (`followSense: 0.2`) six people still
+  converge at L = 5 s, in 27 s instead of 20; at L = 12 s, 73 % of events don't.
+- With perception noise of 0.2 of a blink (N = 6, P = 1 s) 6 % of events don't converge.
+- It assumes the cold line is much stiffer than the hot one. With strong cold coupling (`Rc = 2`, N = 4) 80 % of
+  events don't converge within 45 s, against 40 % for `simple` and 0 % for `prop`.
+- It assumes cold taps don't change the hot pressure. In this model they don't; in real plumbing they might.
+
+- Its settle times come in rounds of about L + 1 s, one per correction, so the median can jump by a whole round
+  between similar configurations. The 90th percentile is 21 s at P = 0.5 s for N = 2 / 4 / 6, and 30 s at L = 8 s.
+
+`node tools/sweep.js follow` runs all of these, with p90.
 
 ## Where the agents know more than they could
 
@@ -54,7 +76,12 @@ use the true head count; everyone shares one identical perception of pressure; "
 person's sync comes from the simulator's roll-call state; the Newton step takes its slope from the true
 state of all taps. The honest parts: counting blinks from felt pressure (on arrival and on departure),
 double-sync detection by dip area and the lot drawing, the jam signal, collision detection by
-temperature, and detecting an arrival mid-roll-call. Details in
+temperature, and detecting an arrival mid-roll-call. 
+`follow` has assumptions of its own. A newcomer's first setting uses the *absolute* felt pressure times a personal
+constant that is off by up to ±6 %, like a card by the tap indexed by pressure; only later moves use the ratio alone. People share one perception of pressure (`followSense` adds a separate error for each) and know
+both delays and both supply temperatures. `propK` = 0.01 was tuned on this same model.
+
+Details in
 [README.ru.md](README.ru.md#допущения-модели-где-агенты-знают-больше-чем-могли-бы).
 
 ## Files
@@ -63,10 +90,10 @@ temperature, and detecting an arrival mid-roll-call. Details in
 |---|---|
 | `sim.js` | the simulator (`ShowerSim.simulate(opts)`), runs in the browser and in node |
 | `index.html` | interactive page: sliders, temperature and pressure charts, a comparison table |
-| `algorithms.html` | the five strategies step by step, with timing diagrams drawn from `sim.js` ([live](https://komapc.github.io/shower-protocol/algorithms.html)) |
-| `tools/compare.js` | final comparison of simple / sheet / relay, checking everyone's N before each event |
-| `tools/strategies.js` | naive / patient / simple / relay on a few configurations |
-| `tools/sweep.js` | batch runs without a GUI: strategies, delay, interval, ablations, pairs, tempo, merges, triples, noise, simple, sheet |
+| `algorithms.html` | the strategies step by step, with timing diagrams drawn from `sim.js` ([live](https://komapc.github.io/shower-protocol/algorithms.html)) |
+| `tools/compare.js` | final comparison of simple / prop / follow / sheet / relay, checking everyone's N before each event |
+| `tools/strategies.js` | naive / patient / simple / prop / follow / relay on a few configurations |
+| `tools/sweep.js` | batch runs without a GUI: strategies, delay, interval, ablations, pairs, tempo, merges, triples, noise, simple, follow, sheet |
 | `tools/pair-sweep.js` | "two arrive almost together" over N, P and the gap between them |
 
 ## Running

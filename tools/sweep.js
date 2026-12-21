@@ -92,6 +92,20 @@ const sets = {
       for (const N of [2, 4, 6]) for (const st of ['simple', 'relay']) row(`N=${N} ${st}`, { N, P, strategy: st });
       for (const st of ['simple', 'relay']) row(`пара Δ=0 N=6 ${st}`, { N: 6, P, pairGap: 0, strategy: st }); }
   },
+  follow() { // без сигналов: шаг в долях открытия (prop) и «следуй за напором» (follow) против простого
+    const ST = ['simple', 'prop', 'follow'];
+    for (const P of [0.5, 2, 3, 5]) { console.log(`\n— P = ${P} с —`);
+      for (const N of [2, 4, 6]) for (const st of ST) row(`N=${N} ${st}`, { N, P, strategy: st }); }
+    for (const L of [3, 8, 12]) { console.log(`\n— L = ${L} с, N = 4, P = 0.5 —`);
+      for (const st of ST) row(st, { N: 4, P: 0.5, L, strategy: st }); }
+    console.log('\n— почему simple ломается при шестерых: холодные краны не связаны (Rc = 0) —');
+    for (const st of ['simple', 'prop']) row(`N=6 Rc=0 ${st}`, { N: 6, P: 0.5, Rc: 0, strategy: st });
+    console.log('\n— сильная связь по холодной (Rc = 2), N = 4 —');
+    for (const st of ST) row(st, { N: 4, P: 0.5, Rc: 2, strategy: st });
+    console.log('\n— follow: ошибка ощущения напора —');
+    for (const L of [5, 12]) for (const followSense of [0.1, 0.2, 0.3]) row(`N=6 L=${L} σ=${followSense}`, { N: 6, P: 0.5, L, strategy: 'follow', followSense });
+    for (const noise of [0.1, 0.2]) row(`N=6 P=1 шум ${noise}`, { N: 6, P: 1, strategy: 'follow', noise });
+  },
   sheet() { // «договор»: перекличка по номерам кабинок против простого и эстафеты
     const ST = ['simple', 'sheet', 'relay'];
     for (const P of [0.5, 1, 2, 3]) { console.log(`\n— P = ${P} с —`);
