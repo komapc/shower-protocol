@@ -137,6 +137,28 @@ still 0 % with perception noise of a tenth of a blink),
 but with slow pressure the roll call over all six stalls takes long; at P = 2 s it only keeps up if
 people arrive no more often than every 90 seconds.
 
+## Update: two better dumb rules
+
+*December 2026.* I asked a newer Claude model to design its own solution from the problem statement first, and only
+then review the ones above. Two things came out of it.
+
+**The simple rule failed with six people for a boring reason.** With six people the hot pressure is low, so the cold
+tap is open about half as far as with two, and a constant step is too coarse. If the step is a share of the tap's
+current opening, the 27 % that didn't converge become 0 %, and the median drops from 32 to 23 s.
+
+**You don't need N to set the tap.** With the hot tap on the mark, your hot flow follows the pressure. So when the
+pressure drops by a third, close the cold tap by a third, wait for the water, and fix what is left. No signals:
+
+| | simple nudging | relay | follow the pressure |
+|---|---|---|---|
+| 6 people, P = 0.5 s | 32 s; 27 % | 19 s; 0 % | 20 s; 0 % |
+| 6 people, P = 3 s | 32 s; 27 % | 30 s; 0 % | 17 s; 0 % |
+| discomfort, 6 people, P = 3 s | 234 | 282 | 152 |
+
+It has its own assumptions: you must feel *by what factor* the pressure changed, and the cold line must be much
+stiffer than the hot one (when it isn't, this rule does worse than plain nudging). It also doesn't tell you N, which
+the relay does. Details are in the README.
+
 ## What I took from it
 
 - Claude produced a **plausible, well-structured design** fast, and it independently landed on the

@@ -169,7 +169,7 @@ details code { font-family: var(--f-mono); font-size: 12.5px; }
 <div class="wrap">
   <header>
     <h1 data-i18n="h1">Душевой протокол</h1><nav class="lang" id="langNav"></nav>
-    <p class="lead" data-i18n="lead">Несколько душевых на одной горячей трубе. Кто-то приходит, кто-то уходит, температура доходит до лейки через <span class="mono" id="leadL">5</span>&nbsp;с. Симуляция сравнивает, как быстро все снова оказываются в своей зоне комфорта (±0,5&nbsp;°C) при пяти способах крутить краны.</p>
+    <p class="lead" data-i18n="lead">Несколько душевых на одной горячей трубе. Кто-то приходит, кто-то уходит, температура доходит до лейки через <span class="mono" id="leadL">5</span>&nbsp;с. Симуляция сравнивает, как быстро все снова оказываются в своей зоне комфорта (±0,5&nbsp;°C) при семи способах крутить краны.</p>
     <p class="lead" data-i18n="algLink"><a href="algorithms.html?lang=ru">Как устроена каждая стратегия, по шагам и с диаграммами →</a></p>
   </header>
 
@@ -179,6 +179,8 @@ details code { font-family: var(--f-mono); font-size: 12.5px; }
         <button id="st-naive" data-s="naive" aria-pressed="false">Наивно</button>
         <button id="st-patient" data-s="patient" aria-pressed="false">Терпеливо</button>
         <button id="st-simple" data-s="simple" aria-pressed="false">Просто</button>
+        <button id="st-prop" data-s="prop" aria-pressed="false">Доля</button>
+        <button id="st-follow" data-s="follow" aria-pressed="false">За напором</button>
         <button id="st-sheet" data-s="sheet" aria-pressed="false">Договор</button>
         <button id="st-relay" data-s="relay" aria-pressed="true">Эстафета</button>
       </div>
@@ -235,7 +237,7 @@ details code { font-family: var(--f-mono); font-size: 12.5px; }
   <section class="panel" aria-label="Сравнение">
     <h2 data-i18n="hTbl">Сколько секунд до схождения после каждого события</h2>
     <div class="tbl-box"><table id="tbl"></table></div>
-    <p class="caption" data-i18n="capTbl">Те же параметры, все пять стратегий. «Не сошлось» — до следующего события кто-то так и остался вне зоны. Дискомфорт — сумма по людям выхода за ±0,5&nbsp;°C, в градусо-секундах; меньше лучше.</p>
+    <p class="caption" data-i18n="capTbl">Те же параметры, все стратегии. «Не сошлось» — до следующего события кто-то так и остался вне зоны. Дискомфорт — сумма по людям выхода за ±0,5&nbsp;°C, в градусо-секундах; меньше лучше.</p>
   </section>
 
   <section class="panel" aria-label="Двое одновременно" id="pairPanel">
@@ -272,6 +274,7 @@ details code { font-family: var(--f-mono); font-size: 12.5px; }
     <div class="findings" data-i18n="findings">
       <div class="finding"><b>Наивные не сходятся</b><p>Крутить горячую раз в секунду при задержке 5&nbsp;с — это раскачка. С двумя и больше людьми соседи раскачивают друг друга, и к следующему событию никто не в зоне.</p></div>
       <div class="finding"><b>Можно и без сигналов</b><p>Горячая на метке, холодная понемногу (0,0015·ошибка, не больше 3&nbsp;% хода в секунду) со случайным интервалом: ~32&nbsp;с на событие, при N до 4 сходится всегда, при шести — в 73&nbsp;% событий. Окно коэффициента узкое и зависит от задержки воды: при L&nbsp;=&nbsp;8&nbsp;с уже 76&nbsp;% несошедшихся. Эстафета в 2–3 раза быстрее при быстром напоре; при P&nbsp;=&nbsp;3&nbsp;с выигрыш почти пропадает.</p></div>
+      <div class="finding"><b>Следуй за напором</b><p>Чтобы поставить кран, N не нужно: горячая на метке, холодную поворачивай во столько же раз, во сколько изменился напор. Шестеро сходятся за 20&nbsp;с при быстром напоре и за 17&nbsp;с при P&nbsp;=&nbsp;3&nbsp;с, дискомфорт наименьший. Цена: надо чувствовать, во сколько раз изменился напор, и это ломается, если холодные краны сильно влияют друг на друга.</p></div>
       <div class="finding"><b>Договор: шпаргалка на стене</b><p>Номер кабинки = секунда ответа, поэтому мырги не сталкиваются и подсчёт точный: неверное N — 0&nbsp;%: двое и трое разом, скачки посреди переклички, неточная реакция ±0,8&nbsp;с (при сильном шуме — до 1,2&nbsp;%). Сигнал — сам скачок напора от крана, отсчёт по часам на стене. При быстром напоре 23–29&nbsp;с на событие (простой — 32, эстафета — 10–19), не боится шестерых; при L&nbsp;=&nbsp;12&nbsp;с тоже не успевает (46&nbsp;%). Цена — перекличка по всем шести кабинкам: при P&nbsp;≥&nbsp;2&nbsp;с она медленнее простого (36–52&nbsp;с) и успевает, только если люди приходят не чаще раза в 90&nbsp;с.</p></div>
       <div class="finding"><b>Терпение работает, но медленно</b><p>Горячая на метке и мелкие шаги холодной с паузой: всё сходится, но около 35&nbsp;с на событие.</p></div>
       <div class="finding"><b>Эстафета: 10–20&nbsp;с при быстром напоре</b><p>Упреждающий прыжок по табличке плюс одна поправка по Ньютону. Время ограничено в основном задержкой воды и ошибкой таблички; при медленном напоре (P&nbsp;=&nbsp;3&nbsp;с) — 16–28&nbsp;с.</p></div>
@@ -313,7 +316,7 @@ details code { font-family: var(--f-mono); font-size: 12.5px; }
   document.title = 'Shower protocol';
   var EN = {
     h1: 'Shower protocol',
-    lead: 'Several showers on one hot-water pipe. People come and go, and the temperature reaches the shower head after <span class="mono" id="leadL">5</span>&nbsp;s. The simulation compares how quickly everyone gets back into their comfort zone (±0.5&nbsp;°C) under five ways of turning the taps.',
+    lead: 'Several showers on one hot-water pipe. People come and go, and the temperature reaches the shower head after <span class="mono" id="leadL">5</span>&nbsp;s. The simulation compares how quickly everyone gets back into their comfort zone (±0.5&nbsp;°C) under seven ways of turning the taps.',
     algLink: '<a href="algorithms.html?lang=en">How each strategy works, step by step, with diagrams →</a>',
     adaptive: 'Blink length T adapts to pressure',
     early: 'Regulars jump right away',
@@ -325,7 +328,7 @@ details code { font-family: var(--f-mono); font-size: 12.5px; }
     capT: 'Dashed: each person’s target. Shaded bands: roll calls. Bars under the axis: how many seconds it took until everyone was back within ±0.5&nbsp;°C.',
     hP: 'Pressure in the hot pipe', inPipe: 'in the pipe', felt: 'as felt',
     hTbl: 'Seconds to converge after each event',
-    capTbl: 'Same parameters, all five strategies. “Didn’t converge”: someone was still outside the zone when the next event came. Discomfort: time outside ±0.5&nbsp;°C summed over people, in degree-seconds; lower is better.',
+    capTbl: 'Same parameters, all strategies. “Didn’t converge”: someone was still outside the zone when the next event came. Discomfort: time outside ±0.5&nbsp;°C summed over people, in degree-seconds; lower is better.',
     hPair: 'If two arrive almost together',
     pairIntro: 'You can only open the hot tap and feel the pressure together: there is no listening without opening your tap. So both are already under the water by the time it turns out there are two of them. The protocol adds five rules:',
     rules:
@@ -347,6 +350,7 @@ details code { font-family: var(--f-mono); font-size: 12.5px; }
     findings:
       '<div class="finding"><b>Naive doesn’t converge</b><p>Turning the hot tap every second with a 5&nbsp;s delay is an oscillator. With two or more people the neighbours rock each other, and by the next event nobody is in the zone.</p></div>' +
       '<div class="finding"><b>You can do without signals</b><p>Hot tap on the mark, cold tap nudged a little (0.0015·error, at most 3&nbsp;% of its range per second) at random intervals: ~32&nbsp;s per event, always converges with up to 4 people, with six in 73&nbsp;% of events. The safe gain window is narrow and depends on the water delay: at L&nbsp;=&nbsp;8&nbsp;s already 76&nbsp;% don’t converge. The relay is 2–3× faster with fast pressure; at P&nbsp;=&nbsp;3&nbsp;s the gain almost vanishes.</p></div>' +
+      '<div class="finding"><b>Follow the pressure</b><p>N is not needed to set the tap: with the hot tap on the mark, turn the cold tap by the same factor as the pressure. Six people converge in 20&nbsp;s with fast pressure and 17&nbsp;s at P&nbsp;=&nbsp;3&nbsp;s, with the least discomfort. The price: you must feel by what factor the pressure changed, and it breaks if cold taps strongly affect each other.</p></div>' +
       '<div class="finding"><b>Wall sheet</b><p>Stall number = answer second, so blinks never collide and the count is exact: wrong N is 0&nbsp;% with two or three arrivals at once, jumps mid-roll-call, sloppy reactions of ±0.8&nbsp;s (with heavy noise up to 1.2&nbsp;%). The signal is the pressure jump from the tap itself, timed by a clock on the wall. With fast pressure 23–29&nbsp;s per event (simple: 32, relay: 10–19), and six people are no problem; at L&nbsp;=&nbsp;12&nbsp;s it doesn’t keep up either (46&nbsp;%). The price is a roll call over all six stalls: at P&nbsp;≥&nbsp;2&nbsp;s it is slower than simple (36–52&nbsp;s) and keeps up only if people arrive at most once every 90&nbsp;s.</p></div>' +
       '<div class="finding"><b>Patience works, slowly</b><p>Hot tap on the mark, small cold-tap steps with a pause: everything converges, but in about 35&nbsp;s per event.</p></div>' +
       '<div class="finding"><b>Relay: 10–20&nbsp;s with fast pressure</b><p>A jump ahead to the table setting plus one Newton correction. The time is limited mostly by the water delay and the table error; with slow pressure (P&nbsp;=&nbsp;3&nbsp;s), 16–28&nbsp;s.</p></div>' +
@@ -374,7 +378,7 @@ details code { font-family: var(--f-mono); font-size: 12.5px; }
     ['#scrub', 'aria-label', 'Time'], ['#pairPanel', 'aria-label', 'Two at once']
   ];
   ATTR.forEach(function (a) { var el = document.querySelector(a[0]); if (el) el.setAttribute(a[1], a[2]); });
-  var STR = { naive: 'Naive', patient: 'Patient', simple: 'Simple', sheet: 'Wall sheet', relay: 'Relay' };
+  var STR = { naive: 'Naive', patient: 'Patient', simple: 'Simple', prop: 'Proportional', follow: 'Follow', sheet: 'Wall sheet', relay: 'Relay' };
   Object.keys(STR).forEach(function (k) { document.getElementById('st-' + k).textContent = STR[k]; });
   document.getElementById('play').textContent = '▶ Run';
   document.querySelectorAll('section.panel[aria-label]').forEach(function (el) {
@@ -390,17 +394,21 @@ details code { font-family: var(--f-mono); font-size: 12.5px; }
   const S = window.ShowerSim;
   const NAMES = L(['Аня', 'Боря', 'Вика', 'Гоша', 'Даша', 'Егор'], ['Ann', 'Bob', 'Cat', 'Dan', 'Eve', 'Finn']);
   const SEC = L('с', 's');
-  const STRAT = L({ naive: 'Наивно', patient: 'Терпеливо', simple: 'Просто', sheet: 'Договор', relay: 'Эстафета' }, { naive: 'Naive', patient: 'Patient', simple: 'Simple', sheet: 'Wall sheet', relay: 'Relay' });
+  const STRAT = L({ naive: 'Наивно', patient: 'Терпеливо', simple: 'Просто', prop: 'Доля', follow: 'За напором', sheet: 'Договор', relay: 'Эстафета' }, { naive: 'Naive', patient: 'Patient', simple: 'Simple', prop: 'Proportional', follow: 'Follow', sheet: 'Wall sheet', relay: 'Relay' });
   const NOTES = L({
     naive: 'Каждый раз в секунду крутит горячую на величину ошибки и не ждёт, пока вода дойдёт. Если горячая упёрлась в край, крутит холодную.',
     patient: 'Горячая на общей метке. Холодную крутят маленьким шагом, потом ждут L+1 секунд и смотрят снова.',
     simple: 'Горячая на метке. Раз в 1 с (±30 %, случайно) каждый сдвигает холодную на 0,0015·ошибку, не больше 3 % хода крана. Ни сигналов, ни N.',
+    prop: 'Как «Просто», но шаг — доля текущего открытия холодной: 1 % на каждый °C ошибки в секунду. Поэтому не раскачивается и вшестером.',
+    follow: 'Горячая на метке. Напор изменился во сколько-то раз — холодную поворачивают во столько же раз, ждут воду и исправляют 60 % остатка. Ни сигналов, ни N.',
     sheet: 'Шпаргалка на стене: почувствовал скачок напора (в том числе от своего крана) — мыргни на своей секунде: номер кабинки × шаг. Число мыргов = N, холодная на деление из таблички, дальше — как «Просто».',
     relay: 'Горячая на метке. При событии перекличка мыргами, затем все прыгают холодной на своё деление из таблички для нового N и делают одну-две точные поправки.',
   }, {
     naive: 'Every second everyone turns the hot tap by the size of the error, without waiting for the water to arrive. If the hot tap hits its limit, they turn the cold one.',
     patient: 'Hot tap on a shared mark. The cold tap is turned in small steps, then they wait L+1 seconds and look again.',
     simple: 'Hot tap on the mark. Once a second (±30 %, random) everyone moves the cold tap by 0.0015·error, at most 3 % of its range. No signals, no N.',
+    prop: 'Like “Simple”, but the step is a share of the cold tap’s current opening: 1 % per °C of error per second. So it stays stable with six people too.',
+    follow: 'Hot tap on the mark. When the pressure changes by some factor, everyone turns the cold tap by the same factor, waits for the water and fixes 60 % of what is left. No signals, no N.',
     sheet: 'Rules on the wall: felt a pressure jump (including from your own tap)? Blink at your second: stall number × step. Number of blinks = N, cold tap to the table mark, then as in “Simple”.',
     relay: 'Hot tap on the mark. On an event, a roll call by blinks, then everyone jumps the cold tap to their table mark for the new N and makes one or two fine corrections.',
   });
@@ -413,7 +421,7 @@ details code { font-family: var(--f-mono); font-size: 12.5px; }
 
   function recompute() {
     const base = { N: st.N, L: st.L, P: st.P, adaptive: st.adaptive, earlyJump: st.early, tableErr: st.tol / 100, pairGap: st.pair ? st.dGap : null, seed: st.seed };
-    for (const s of ['naive', 'patient', 'simple', 'sheet', 'relay']) runs[s] = S.simulate(Object.assign({ strategy: s }, base));
+    for (const s of ['naive', 'patient', 'simple', 'prop', 'follow', 'sheet', 'relay']) runs[s] = S.simulate(Object.assign({ strategy: s }, base));
     cur = runs[st.strategy];
     $('sheetSlot').textContent = fmt(runs.sheet.slotS, 1);
     $('sheetD').textContent = fmt(1.4 * st.P + 0.3, 1);
@@ -486,7 +494,7 @@ details code { font-family: var(--f-mono); font-size: 12.5px; }
   // ---------- table ----------
   function evName(ev) { return (ev.kind === 'entry' ? '+ ' : '− ') + NAMES[ev.who]; }
   function buildTable() {
-    const ss = ['naive', 'patient', 'simple', 'sheet', 'relay'], hd = STRAT;
+    const ss = ['naive', 'patient', 'simple', 'prop', 'follow', 'sheet', 'relay'], hd = STRAT;
     let h = '<thead><tr><th>' + L('Событие', 'Event') + '</th>' + ss.map(s => `<th>${hd[s]}${s === st.strategy ? ' ·' : ''}</th>`).join('') + '</tr></thead><tbody>';
     const n = runs.relay.events.length;
     for (let i = 0; i < n; i++) {
@@ -718,7 +726,7 @@ details code { font-family: var(--f-mono); font-size: 12.5px; }
   // ---------- controls ----------
   function syncPlay() { $('play').textContent = st.playing ? L('❚❚ Пауза', '❚❚ Pause') : (st.t >= cur.T_END - 1e-6 ? L('▶ Запустить', '▶ Run') : L('▶ Дальше', '▶ Continue')); }
   function syncStrategy() {
-    for (const s of ['naive', 'patient', 'simple', 'sheet', 'relay']) $('st-' + s).setAttribute('aria-pressed', String(s === st.strategy));
+    for (const s of ['naive', 'patient', 'simple', 'prop', 'follow', 'sheet', 'relay']) $('st-' + s).setAttribute('aria-pressed', String(s === st.strategy));
     $('stratNote').textContent = NOTES[st.strategy];
     $('relayChecks').style.opacity = st.strategy === 'relay' ? '1' : '0.45';
   }

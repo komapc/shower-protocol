@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Shower protocol: the algorithms</title>
-<meta name="description" content="Five ways to share one hot-water line, step by step: naive, patient, simple, the wall sheet and the relay protocol. Diagrams are drawn from the simulator itself.">
+<meta name="description" content="Seven ways to share one hot-water line, step by step: naive, patient, simple, proportional, follow the pressure, the wall sheet and the relay protocol. Diagrams are drawn from the simulator itself.">
 <script>
 /* Language before first paint: ?lang=en|ru, else the browser language (ru/uk/be → ru). Same rule as index.html. */
 (function () {
@@ -143,12 +143,12 @@ footer { font-size: 13px; color: var(--muted); display: grid; gap: 4px; }
     </nav>
     <nav class="lang" id="langNav" aria-label="Language"></nav>
     <h1><span lang="en">The algorithms</span><span lang="ru">Алгоритмы</span></h1>
-    <p class="lead" lang="en">Five ways for several people to share one hot-water line, from “keep fiddling with the hot tap” to a relay protocol that counts heads with pressure blinks. Every rule below is what <a href="https://github.com/komapc/shower-protocol/blob/main/sim.js"><code>sim.js</code></a> does, and every timing diagram is drawn live from a seeded run of that simulator.</p>
-    <p class="lead" lang="ru">Пять способов делить одну горячую трубу на несколько душевых: от «крутить горячий, пока не станет хорошо» до эстафеты, которая пересчитывает людей мыргами напора. Каждое правило ниже — это то, что делает <a href="https://github.com/komapc/shower-protocol/blob/main/sim.js"><code>sim.js</code></a>, а каждая временная диаграмма нарисована прямо сейчас по прогону этого симулятора с фиксированным сидом.</p>
+    <p class="lead" lang="en">Seven ways for several people to share one hot-water line, from “keep fiddling with the hot tap” to a relay protocol that counts heads with pressure blinks. Every rule below is what <a href="https://github.com/komapc/shower-protocol/blob/main/sim.js"><code>sim.js</code></a> does, and every timing diagram is drawn live from a seeded run of that simulator.</p>
+    <p class="lead" lang="ru">Семь способов делить одну горячую трубу на несколько душевых: от «крутить горячий, пока не станет хорошо» до эстафеты, которая пересчитывает людей мыргами напора. Каждое правило ниже — это то, что делает <a href="https://github.com/komapc/shower-protocol/blob/main/sim.js"><code>sim.js</code></a>, а каждая временная диаграмма нарисована прямо сейчас по прогону этого симулятора с фиксированным сидом.</p>
     <nav class="toc" aria-label="Contents">
       <a href="#setup"><span lang="en">setup</span><span lang="ru">модель</span></a>
       <a href="#glance"><span lang="en">at a glance</span><span lang="ru">коротко</span></a>
-      <a href="#naive">naive</a><a href="#patient">patient</a><a href="#simple">simple</a><a href="#sheet">sheet</a><a href="#relay">relay</a>
+      <a href="#naive">naive</a><a href="#patient">patient</a><a href="#simple">simple</a><a href="#prop">prop</a><a href="#follow">follow</a><a href="#sheet">sheet</a><a href="#relay">relay</a>
       <a href="#results"><span lang="en">results</span><span lang="ru">результаты</span></a>
       <a href="#honesty"><span lang="en">what is assumed</span><span lang="ru">допущения</span></a>
     </nav>
@@ -201,6 +201,14 @@ footer { font-size: 13px; color: var(--muted); display: grid; gap: 4px; }
             <td><span lang="en">on the mark</span><span lang="ru">на метке</span></td><td>—</td><td>—</td>
             <td><span lang="en">a tiny nudge every ~1 s, random interval</span><span lang="ru">крошечный сдвиг раз в ~1 с, интервал случайный</span></td>
             <td class="num">32 s</td></tr>
+          <tr><td><a href="#prop"><code>prop</code></a></td>
+            <td><span lang="en">on the mark</span><span lang="ru">на метке</span></td><td>—</td><td>—</td>
+            <td><span lang="en">the same nudge, as a share of its opening</span><span lang="ru">тот же сдвиг, но в долях открытия</span></td>
+            <td class="num">22 s</td></tr>
+          <tr><td><a href="#follow"><code>follow</code></a></td>
+            <td><span lang="en">on the mark</span><span lang="ru">на метке</span></td><td>—</td><td>—</td>
+            <td><span lang="en">by the same factor as the pressure, then corrections</span><span lang="ru">во столько же раз, что и напор, потом поправки</span></td>
+            <td class="num">14 s</td></tr>
           <tr><td><a href="#sheet"><code>sheet</code></a></td>
             <td><span lang="en">on the mark</span><span lang="ru">на метке</span></td>
             <td><span lang="en">blinks by stall number + a wall clock</span><span lang="ru">мырги по номеру кабинки + часы на стене</span></td><td>✓</td>
@@ -260,6 +268,40 @@ footer { font-size: 13px; color: var(--muted); display: grid; gap: 4px; }
       <p lang="ru"><b>Случайный интервал важен.</b> С ровной секундой все двигаются в такт и раскачиваются вместе: 20 % несошедшихся при N = 4 и 55 % при N = 6 вместо 0 и 27 %.</p>
       <p lang="en"><b>The gain window is narrow.</b> N = 4: k = 0.001 leaves 47 % unconverged (too slow), 0.0015 gives 0 %, 0.002 gives 20 % and 0.003 gives 78 % (swinging). The safe k depends on N and on the water delay L, and <code>simple</code> knows neither. At L = 8 s, 76 % of events don’t converge.</p>
       <p lang="ru"><b>Окно коэффициента узкое.</b> N = 4: k = 0,001 — 47 % не сошлось (не успевает), 0,0015 — 0 %, 0,002 — 20 %, 0,003 — 78 % (раскачка). Безопасный k зависит от N и от задержки воды L, а <code>simple</code> не знает ни того, ни другого. При L = 8 с не сходится 76 % событий.</p>
+    </div>
+  </section>
+
+  <!-- ===================== prop ===================== -->
+  <section class="panel" id="prop">
+    <div class="strat-head"><span class="tag">prop</span>
+      <h2><span lang="en">Nudges in proportion to the opening</span><span lang="ru">Сдвиг в долях открытия</span></h2>
+      <div class="facts"><span class="fact"><span lang="en">no signals</span><span lang="ru">без сигналов</span></span><span class="fact"><span lang="en">no N</span><span lang="ru">без N</span></span></div></div>
+<pre class="code">hot = mark
+<span class="k">every</span> Δt = 1 s ± 30 % (<span class="k">random</span>):
+  e = target − felt
+  <span class="k">if</span> |e| &gt; 0.3 °C:  cold −= clamp(0.01·<b>cold</b>·e, ±0.03) · Δt</pre>
+    <p lang="en">With six people the hot pressure is low, so the cold tap is open about half as far as with two, and the constant step of <code>simple</code> becomes too coarse. One changed factor fixes it: with N = 6, 0 % of events don’t converge instead of 27 %. It still doesn’t know the water delay: at L = 8 s, 81 % don’t converge.</p>
+    <p lang="ru">При шестерых напор горячей ниже, холодный кран открыт примерно вдвое меньше, чем при двоих, и постоянный шаг <code>simple</code> становится слишком грубым. Хватает одного изменённого множителя: при N = 6 не сходится 0 % событий вместо 27 %. Задержку воды он по-прежнему не знает: при L = 8 с не сходится 81 %.</p>
+  </section>
+
+  <!-- ===================== follow ===================== -->
+  <section class="panel" id="follow">
+    <div class="strat-head"><span class="tag">follow</span>
+      <h2><span lang="en">Follow the pressure</span><span lang="ru">Следуй за напором</span></h2>
+      <div class="facts"><span class="fact"><span lang="en">no signals</span><span lang="ru">без сигналов</span></span><span class="fact"><span lang="en">no N</span><span lang="ru">без N</span></span></div></div>
+<pre class="code">hot = mark
+<span class="k">when</span> the pressure has changed by a factor f (more than 7 %) and settled:
+  cold ×= f
+  wait L + 1 s
+<span class="k">then every</span> L + 1…2 s, until the next change:
+  <span class="k">if</span> |e| &gt; 0.3 °C:  cold += 60 % of the way to the target</pre>
+    <p lang="en">The temperature depends only on the ratio of cold to hot. With the hot tap on the mark, the hot flow follows the pressure, so turning the cold tap by the same factor keeps the ratio, whatever N is. Cold taps don’t change the hot pressure in this model, so everyone can move at once without setting off new jumps. A newcomer first guesses “two of us”, then sets the tap from the pressure they feel.</p>
+    <p lang="ru">Температура зависит только от отношения холодной к горячей. Горячий на метке, его поток следует за напором, поэтому поворот холодного во столько же раз сохраняет отношение при любом N. Холодные краны в этой модели не меняют напор горячей, так что все могут крутить разом и новых скачков не вызовут. Новенький сначала ставит холодный наугад, «нас двое», а потом по ощущаемому напору.</p>
+    <div class="cols">
+      <p lang="en"><b>It needs a sense of proportion.</b> If people misjudge the factor by 20 %, six of them still converge at L = 5 s (27 s instead of 20), but at L = 12 s, 73 % of events don’t.</p>
+      <p lang="ru"><b>Нужно чувство меры.</b> Если ошибаться в этом множителе на 20 %, шестеро при L = 5 с всё ещё сходятся (за 27 с вместо 20), но при L = 12 с не сходится 73 % событий.</p>
+      <p lang="en"><b>It needs a stiff cold line.</b> With strong cold coupling (Rc = 2, N = 4), 80 % of events don’t converge in time, worse than <code>simple</code> (40 %) and <code>prop</code> (0 %).</p>
+      <p lang="ru"><b>Нужна «жёсткая» холодная магистраль.</b> При сильной связи по холодной (Rc = 2, N = 4) вовремя не сходится 80 % событий: хуже, чем <code>simple</code> (40 %) и <code>prop</code> (0 %).</p>
     </div>
   </section>
 
@@ -428,19 +470,19 @@ my number = answers + 1;  cold = table[N]
     <p class="caption" lang="ru"><code>node tools/compare.js</code>, 100 сидов на строку, задержка воды L = 5 с, приход или уход каждые 45 с. Медиана схождения / доля событий, не сошедшихся до следующего. Из README.</p>
     <div class="tbl-box">
       <table class="wide">
-        <thead><tr><th></th><th>simple</th><th>sheet</th><th>relay</th></tr></thead>
+        <thead><tr><th></th><th>simple</th><th>prop</th><th>follow</th><th>sheet</th><th>relay</th></tr></thead>
         <tbody>
-          <tr><td>P = 0.5 s, N = 2 / 4 / 6</td><td>33 / 32 / 32 s; 0 / 0 / <b>27 %</b></td><td>23 / 29 / 29 s; 0 %</td><td>10 / 15 / 19 s; 0 %</td></tr>
-          <tr><td>P = 2 s, N = 2 / 4 / 6</td><td><span lang="en">same (doesn’t use pressure)</span><span lang="ru">то же (напор не использует)</span></td><td>34 / 36 / 36 s; <b>26 / 48 / 65 %</b></td><td>13 / 21 / 24 s; 0 %</td></tr>
-          <tr><td><span lang="en">P = 2 s, events every 90 s</span><span lang="ru">P = 2 s, события раз в 90 с</span></td><td>33 / 32 / 34 s; 0 %</td><td>36 / 36 / 43 s; 0 %</td><td>13 / 20 / 24 s; 0 %</td></tr>
-          <tr><td><span lang="en">water delay L = 3 / 8 / 12 s (N = 4)</span><span lang="ru">задержка воды L = 3 / 8 / 12 с (N = 4)</span></td><td>33 / 40 / — s; 0 / <b>76 / 100 %</b></td><td>0 / 4 / 46 %</td><td>13 / 21 / 29 s; 0 %</td></tr>
-          <tr><td><span lang="en">six people, two / three arrive at once</span><span lang="ru">шестеро, двое / трое приходят разом</span></td><td>18 / 22 %</td><td>0 %</td><td>0 / 1 %</td></tr>
-          <tr><td><span lang="en">discomfort, six people, P = 0.5 s (°C·s each)</span><span lang="ru">дискомфорт, шестеро, P = 0,5 с (°C·с на человека)</span></td><td>234</td><td>241</td><td>185</td></tr>
+          <tr><td>P = 0.5 s, N = 2 / 4 / 6</td><td>33 / 32 / 32 s; 0 / 0 / <b>27 %</b></td><td>22 / 22 / 23 s; 0 %</td><td>14 / 14 / 20 s; 0 %</td><td>23 / 29 / 29 s; 0 %</td><td>10 / 15 / 19 s; 0 %</td></tr>
+          <tr><td>P = 2 s, N = 2 / 4 / 6</td><td><span lang="en">same (doesn’t use pressure)</span><span lang="ru">то же (напор не использует)</span></td><td><span lang="en">same</span><span lang="ru">то же</span></td><td>16 / 16 / 16 s; 0 %</td><td>34 / 36 / 36 s; <b>26 / 48 / 65 %</b></td><td>13 / 21 / 24 s; 0 %</td></tr>
+          <tr><td><span lang="en">P = 2 s, events every 90 s</span><span lang="ru">P = 2 s, события раз в 90 с</span></td><td>33 / 32 / 34 s; 0 %</td><td>22 / 22 / 23 s; 0 %</td><td>16 / 16 / 16 s; 0 %</td><td>36 / 36 / 43 s; 0 %</td><td>13 / 20 / 24 s; 0 %</td></tr>
+          <tr><td><span lang="en">water delay L = 3 / 8 / 12 s (N = 4)</span><span lang="ru">задержка воды L = 3 / 8 / 12 с (N = 4)</span></td><td>33 / 40 / — s; 0 / <b>76 / 100 %</b></td><td>24 / 39 / — s; 0 / <b>81 / 100 %</b></td><td>10 / 20 / 28 s; 0 / 0 / 1 %</td><td>0 / 4 / 46 %</td><td>13 / 21 / 29 s; 0 %</td></tr>
+          <tr><td><span lang="en">six people, two / three arrive at once</span><span lang="ru">шестеро, двое / трое приходят разом</span></td><td>18 / 22 %</td><td>0 %</td><td>0 %</td><td>0 %</td><td>0 / 1 %</td></tr>
+          <tr><td><span lang="en">discomfort, six people, P = 0.5 s (°C·s each)</span><span lang="ru">дискомфорт, шестеро, P = 0,5 с (°C·с на человека)</span></td><td>234</td><td>201</td><td><b>115</b></td><td>241</td><td>185</td></tr>
         </tbody>
       </table>
     </div>
-    <p lang="en">The relay wins on raw numbers. The simple rule needs no agreement at all and breaks only with many people or long pipes; the wall sheet is the middle ground a human could follow. At slow pressure (P = 3 s) the relay’s blinks themselves jolt the temperature, and with six people <code>simple</code> has less discomfort (234 against 282).</p>
-    <p lang="ru">По сырым цифрам выигрывает эстафета. Простому правилу не нужен никакой договор, и ломается оно только при многих людях или длинных трубах; шпаргалка — середина, которой может следовать человек. При медленном напоре (P = 3 с) мырги эстафеты сами качают температуру, и при шестерых дискомфорт у <code>simple</code> меньше (234 против 282).</p>
+    <p lang="en">The relay is fastest with fast pressure and two people; <code>follow</code> matches it with six, beats it when pressure is slow and has the least discomfort, but doesn’t tell anyone N. The simple rule needs no agreement at all and breaks with many people (<code>prop</code> fixes that) or long pipes; the wall sheet is the middle ground a human could follow. At slow pressure (P = 3 s) the relay’s blinks themselves jolt the temperature, and with six people <code>simple</code> has less discomfort (234 against 282).</p>
+    <p lang="ru">Эстафета быстрее всех при быстром напоре и двоих; <code>follow</code> при шестерых не уступает, при медленном напоре обгоняет, и дискомфорт у него наименьший, но N он не сообщает. Простому правилу не нужен никакой договор, ломается оно при многих людях (это исправляет <code>prop</code>) или длинных трубах; шпаргалка — середина, которой может следовать человек. При медленном напоре (P = 3 с) мырги эстафеты сами качают температуру, и при шестерых дискомфорт у <code>simple</code> меньше (234 против 282).</p>
   </section>
 
   <!-- ===================== honesty ===================== -->

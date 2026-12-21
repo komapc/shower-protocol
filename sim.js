@@ -17,7 +17,7 @@
     relayPause: false, // true = прежний шаг эстафеты с лишней паузой
     mergeAccept: true, // слившиеся синхро распознаются по напору: N верное сразу, номера разводит жребий
     earlyJump: true, // старожилы прыгают сразу, не дожидаясь конца переклички
-    strategy: 'relay', // naive | patient | simple | sheet | relay
+    strategy: 'relay', // naive | patient | simple | prop | follow | sheet | relay
     stalls: 6,        // sheet: кабинок (номер кабинки = номер секунды в перекличке)
     sheetSlot: null,  // sheet: шаг переклички, с (null — max(2, T + P + 0.5 + 2·sheetAbs))
     sheetProm: 0.7,   // sheet: порог мырга, в долях ожидаемой высоты мырга (с учётом сглаживания)
@@ -28,6 +28,13 @@
     simpleRate: 0.03, // …но не больше 3 % хода крана за секунду
     simpleJit: 0.3,   // интервал между шагами 1 с ± 30 % — против синхронных качелей
     simpleDz: 0.3,    // мёртвая зона, °C
+    propK: 0.01,      // prop: как simple, но шаг — доля ТЕКУЩЕГО открытия холодной: 1 % на °C ошибки за секунду
+    followAvg: 1,     // follow: напор оценивают средним за столько секунд
+    followStep: 0.07, // follow: какое относительное изменение напора замечают
+    followReact: 1,   // follow: время реакции, с
+    followGain: 0.6,  // follow: какую долю ошибки температуры исправляют за раз
+    followColdErr: 0.06, // follow: ошибка личного «холодной столько-то при таком напоре», ±доля
+    followSense: 0,   // follow: ошибка ощущения, во сколько раз изменился напор (σ, доля; своя у каждого и каждый раз)
     noise: 0,        // шум ощущаемого напора, в долях амплитуды одного мырга (до сглаживания)
     pairGap: null,   // если число: последний приходит через столько секунд после предпоследнего
     triGap: null,    // если число: последние трое приходят с шагом triGap секунд
@@ -613,6 +620,34 @@
       return times ? at : count;
     }
 
+    // ---------- следуй за напором (follow) ----------
+    // Температуру задаёт отношение холодной к горячей. Горячая на метке, значит её поток пропорционален напору:
+    // напор изменился в f раз — холодную тоже в f раз. N не нужно, сигналов нет. Потом поправка по температуре.
+    // Случайные числа — из отдельного потока: остальные стратегии от этого не меняются.
+    const Rf = rng(p.seed * 104729 + 5);
+    const gaussF = () => Math.sqrt(-2 * Math.log(1 - Rf())) * Math.cos(2 * Math.PI * Rf());
+    function follow(a, now, k) {
+      let sum = 0, cnt = 0; // напор, усреднённый за followAvg секунд (но не раньше своего прихода)
+      for (let j = Math.max(a.arriveStep, k - Math.round(p.followAvg / dt) + 1); j <= k; j++) if (phFelt[j] != null) { sum += phFelt[j]; cnt++; }
+      if (!cnt) return;
+      const f = sum / cnt, settled = now + dPure + 5 * tau + p.followAvg + p.followReact; // когда напор устоится и человек среагирует
+      const x = (TH - a.target) / (TH - TC); // доля холодной в смеси нужной температуры
+      if (!a.fl) {
+        a.fl = { r: p.hotMark * x / (1 - x) * (1 + (Rf() * 2 - 1) * p.followColdErr), ref: null, moveAt: settled, trimAt: Infinity };
+        a.gc = a.fl.r / (1 + 2 * p.Rh * p.hotMark); // напор ещё не ощутил — догадка «нас двое», как в sheet
+      }
+      const m = a.fl;
+      if (m.moveAt === Infinity && Math.abs(f / m.ref - 1) > p.followStep) { m.moveAt = settled; m.trimAt = Infinity; }
+      if (now >= m.moveAt) { // один поворот на один скачок; новичок в первый раз ставит по самому напору
+        a.gc = clamp((m.ref == null ? m.r * f : a.gc * f / m.ref) * Math.exp(p.followSense * gaussF()), 0, 1.2);
+        m.ref = f; m.moveAt = Infinity; m.trimAt = now + p.L + 1;
+      } else if (now >= m.trimAt) { // вода дошла: исправить долю ошибки и снова ждать
+        const e = a.target - a.felt[k];
+        if (Math.abs(e) > p.simpleDz) a.gc = clamp(a.gc * Math.exp(-p.followGain * e / ((TH - TC) * x * (1 - x))), 0, 1.2);
+        m.trimAt = now + p.L + 1 + Rf();
+      }
+    }
+
     // ---------- control laws ----------
     function feltOf(a, k) {
       const j = k - Ls;
@@ -629,9 +664,13 @@
         if ((ng > 1 && e > 0) || (ng < 0.05 && e < 0)) a.gc = clamp(a.gc - 0.01 * e, 0, 1.2);
         a.gh = clamp(ng, 0.05, 1);
         a.nextAct = now + 1;
-      } else if (p.strategy === 'simple' || p.strategy === 'sheet') {
+      } else if (p.strategy === 'follow') {
+        follow(a, now, k);
+      } else if (p.strategy === 'simple' || p.strategy === 'prop' || p.strategy === 'sheet') {
         // Простой: горячая на метке, холодная понемногу в сторону коррекции. Никаких сигналов и N.
-        if (Math.abs(e) > p.simpleDz) a.gc = clamp(a.gc - clamp(p.simpleK * e, -p.simpleRate, p.simpleRate) * a.tick, 0, 1.2);
+        // prop: тот же шаг, но в долях текущего открытия: при шестерых холодная открыта вдвое меньше, и постоянный шаг груб.
+        const kc = p.strategy === 'prop' ? p.propK * a.gc : p.simpleK;
+        if (Math.abs(e) > p.simpleDz) a.gc = clamp(a.gc - clamp(kc * e, -p.simpleRate, p.simpleRate) * a.tick, 0, 1.2);
         a.tick = 1 + (R() * 2 - 1) * p.simpleJit;
         a.nextAct = now + a.tick;
       } else if (p.strategy === 'patient') {
@@ -659,7 +698,8 @@
         if (sc.kind === 'entry') {
           a.present = true; a.arriveStep = k;
           if (p.strategy === 'naive') { a.gh = 0.5; a.gc = 0.25; a.nextAct = now + p.L + a.phase; }
-          else if (p.strategy === 'simple') { a.gh = p.hotMark; a.gc = 0.4; a.tick = 1; a.nextAct = now + 1 + R(); }
+          else if (p.strategy === 'follow') { a.gh = p.hotMark; a.nextAct = now; }
+          else if (p.strategy === 'simple' || p.strategy === 'prop') { a.gh = p.hotMark; a.gc = 0.4; a.tick = 1; a.nextAct = now + 1 + R(); }
           else if (p.strategy === 'patient') { a.gh = p.hotMark; a.gc = 0.4; a.nextAct = now + p.L + 1; }
           else if (p.strategy === 'sheet') {
             a.gh = p.hotMark; a.gc = tableEntry(a, p, 2); a.num = a.stall; a.sheetT0 = now; a.belief = null; a.tick = 1; a.nextAct = now + p.L + 1;
